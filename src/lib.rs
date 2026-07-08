@@ -1,52 +1,55 @@
-use std::ops::Deref;
-use std::mem::MaybeUninit;
 use std::fmt::Debug;
+use std::mem::MaybeUninit;
+use std::ops::Deref;
 
 /// A stack-based buffer with fixed capacity for primitives.
-/// 
+///
 /// Uses uninitialized memory to avoid the cost of filling the buffer with default values.
 /// Only the first `len` elements are guaranteed to be initialized.
 /// # Examples
 /// ```
 /// # use primitive_buffer::Buffer;
 /// let mut buffer: Buffer<u8, 8> = Buffer::new();
-/// 
+///
 /// buffer.push(1);
 /// buffer.push(2);
-/// 
+///
 /// assert_eq!(buffer.len(), 2);
-/// 
+///
 /// assert_eq!(buffer.pop(), Some(2));
 /// assert_eq!(buffer.len(), 1);
-/// 
+///
 /// buffer.clear();
-/// 
+///
 /// assert!(buffer.is_empty());
 /// ```
 pub struct Buffer<T: Copy, const N: usize> {
     buffer: [MaybeUninit<T>; N],
-    len: usize
+    len: usize,
 }
 
 impl<T: Copy, const N: usize> Buffer<T, N> {
     /// Creates a new empty buffer on the stack with a fixed capacity.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
     /// let mut buf: Buffer<u8, 4> = Buffer::new();
     /// assert!(buf.is_empty());
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
     pub fn new() -> Self {
-        Self { buffer: [MaybeUninit::uninit(); N], len: 0 }
+        Self {
+            buffer: [MaybeUninit::uninit(); N],
+            len: 0,
+        }
     }
-    
+
     /// Appends an element to the back of the buffer.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -55,10 +58,10 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// buf.push(20);
     /// assert_eq!(buf.as_slice(), &[10, 20]);
     /// ```
-    /// 
+    ///
     /// # Panics
     /// Panics when trying to add an element with full capacity.
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
@@ -70,9 +73,9 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
         self.buffer[self.len].write(item);
         self.len += 1;
     }
-    
+
     /// Appends an element to the back of the buffer without checking capacity.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -82,26 +85,24 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// }
     /// assert_eq!(buf.len(), 1);
     /// ```
-    /// 
+    ///
     /// # Safety
     /// The caller must ensure that the buffer is not full. Calling this method
     /// when `len() == N` is undefined behavior.
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
     pub unsafe fn push_unchecked(&mut self, item: T) {
         debug_assert!(self.len < N, "buffer overflow: capacity {} reached", N);
-        
-        unsafe {
-            self.buffer.get_unchecked_mut(self.len)
-        }.write(item);
+
+        unsafe { self.buffer.get_unchecked_mut(self.len) }.write(item);
 
         self.len += 1;
     }
 
     /// Returns the last element, if there is one, and removes it from the buffer.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -110,23 +111,21 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// assert_eq!(buf.pop(), Some(10));
     /// assert_eq!(buf.pop(), None);
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
     pub fn pop(&mut self) -> Option<T> {
         if self.len > 0 {
             self.len -= 1;
-            Some(unsafe {
-                self.buffer[self.len].assume_init()
-            })
+            Some(unsafe { self.buffer[self.len].assume_init() })
         } else {
             None
         }
     }
 
     /// Removes and returns the last element from the buffer without checking if it is empty.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -136,23 +135,23 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     ///     assert_eq!(buf.pop_unchecked(), 5);
     /// }
     /// ```
-    /// 
+    ///
     /// # Safety
     /// The caller must ensure that the buffer is not empty. Calling this method
     /// when `is_empty()` is true is undefined behavior.
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
     pub unsafe fn pop_unchecked(&mut self) -> T {
         debug_assert!(self.len > 0, "buffer is empty");
-        
+
         self.len -= 1;
         unsafe { self.buffer.get_unchecked(self.len).assume_init() }
     }
-    
+
     /// Clears the buffer.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -161,7 +160,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// buf.clear();
     /// assert!(buf.is_empty());
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
@@ -170,7 +169,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     }
 
     /// Returns the buffer as a slice.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -179,7 +178,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// buf.push(2);
     /// assert_eq!(buf.as_slice(), &[1, 2]);
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
@@ -189,9 +188,9 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
             std::slice::from_raw_parts(arr_ptr, self.len)
         }
     }
-    
+
     /// Checks if the buffer is empty.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -200,7 +199,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// buf.push(1);
     /// assert!(!buf.is_empty());
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
@@ -209,7 +208,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     }
 
     /// Returns `true` if the buffer is full.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -218,7 +217,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// buf.push(10);
     /// assert!(buf.is_full());
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
@@ -227,7 +226,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     }
 
     /// Returns the length of the buffer.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
@@ -236,7 +235,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     /// buf.push(10);
     /// assert_eq!(buf.len(), 1);
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
@@ -245,14 +244,14 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
     }
 
     /// Returns the total capacity of the buffer.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use primitive_buffer::Buffer;
     /// let buf: Buffer<u8, 5> = Buffer::new();
     /// assert_eq!(buf.capacity(), 5);
     /// ```
-    /// 
+    ///
     /// # Complexity
     /// `O(1)`
     #[inline(always)]
@@ -263,7 +262,7 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
 
 impl<T: Copy, const N: usize> Deref for Buffer<T, N> {
     type Target = [T];
-    
+
     fn deref(&self) -> &Self::Target {
         self.as_slice()
     }
@@ -277,9 +276,9 @@ impl<T: Copy + Debug, const N: usize> Debug for Buffer<T, N> {
 
 /// Creates a [`Buffer`] containing the given arguments.
 ///
-/// `buf!` allows shorthand initialization of a buffer. It supports two syntax 
+/// `buf!` allows shorthand initialization of a buffer. It supports two syntax
 /// variants:
-/// 
+///
 /// 1. Specifying the capacity explicitly as a macro argument.
 /// 2. Allowing the capacity to be inferred by the compiler.
 ///
@@ -302,18 +301,18 @@ impl<T: Copy + Debug, const N: usize> Debug for Buffer<T, N> {
 ///
 /// # Panics
 ///
-/// This macro will panic at runtime if the number of passed elements exceeds the 
+/// This macro will panic at runtime if the number of passed elements exceeds the
 /// allocated capacity.
 #[macro_export]
 macro_rules! buf {
     ($cap:expr; $($element:expr),*) => {
         {
             let mut buffer = Buffer::<_, $cap>::new();
-            
+
             $(
                 buffer.push($element);
             )*
-            
+
             buffer
         }
     };
@@ -321,11 +320,11 @@ macro_rules! buf {
     ($($element:expr),*) => {
         {
             let mut buffer = Buffer::new();
-            
+
             $(
                 buffer.push($element);
             )*
-            
+
             buffer
         }
     };
