@@ -274,6 +274,12 @@ impl<T: Copy + Debug, const N: usize> Debug for Buffer<T, N> {
     }
 }
 
+impl<T: Copy, const N: usize> Default for Buffer<T, N> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Creates a [`Buffer`] containing the given arguments.
 ///
 /// `buf!` allows shorthand initialization of a buffer. It supports two syntax
