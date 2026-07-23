@@ -23,6 +23,7 @@ use std::ops::Deref;
 ///
 /// assert!(buffer.is_empty());
 /// ```
+#[derive(Clone, Copy)]
 pub struct Buffer<T: Copy, const N: usize> {
     buffer: [MaybeUninit<T>; N],
     len: usize,
