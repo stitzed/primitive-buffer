@@ -1,6 +1,6 @@
 use std::fmt::Debug;
 use std::mem::MaybeUninit;
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 
 /// A stack-based buffer with fixed capacity for primitives.
 ///
@@ -190,6 +190,28 @@ impl<T: Copy, const N: usize> Buffer<T, N> {
         }
     }
 
+    /// Returns the buffer as a mutable slice.
+    ///
+    /// # Examples
+    /// ```
+    /// # use primitive_buffer::Buffer;
+    /// let mut buf: Buffer<u8, 3> = Buffer::new();
+    /// buf.push(1);
+    /// buf.push(2);
+    /// buf.as_mut_slice()[0] = 10;
+    /// assert_eq!(buf.as_slice(), &[10, 2]);
+    /// ```
+    ///
+    /// # Complexity
+    /// `O(1)`
+    #[inline(always)]
+    pub fn as_mut_slice(&mut self) -> &mut [T] {
+        unsafe {
+            let arr_ptr: *mut T = self.buffer.as_mut_ptr() as *mut T;
+            std::slice::from_raw_parts_mut(arr_ptr, self.len)
+        }
+    }
+
     /// Checks if the buffer is empty.
     ///
     /// # Examples
@@ -266,6 +288,12 @@ impl<T: Copy, const N: usize> Deref for Buffer<T, N> {
 
     fn deref(&self) -> &Self::Target {
         self.as_slice()
+    }
+}
+
+impl<T: Copy, const N: usize> DerefMut for Buffer<T, N> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.as_mut_slice()
     }
 }
 
