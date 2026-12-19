@@ -1,6 +1,6 @@
 [package]
 name = "primitive-buffer"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["stitzed"]
 description = "A stack-based buffer with fixed capacity for primitives."
