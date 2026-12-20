@@ -342,7 +342,7 @@ impl<T: Copy, const N: usize> Default for Buffer<T, N> {
 macro_rules! buf {
     ($cap:expr; $($element:expr),*) => {
         {
-            let mut buffer = Buffer::<_, $cap>::new();
+            let mut buffer = $crate::Buffer::<_, $cap>::new();
 
             $(
                 buffer.push($element);
@@ -354,7 +354,7 @@ macro_rules! buf {
 
     ($($element:expr),*) => {
         {
-            let mut buffer = Buffer::new();
+            let mut buffer = $crate::Buffer::new();
 
             $(
                 buffer.push($element);
