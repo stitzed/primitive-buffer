@@ -1,4 +1,5 @@
 use std::fmt::Debug;
+use std::iter::FusedIterator;
 use std::mem::MaybeUninit;
 use std::ops::{Deref, DerefMut};
 
@@ -306,6 +307,134 @@ impl<T: Copy + Debug, const N: usize> Debug for Buffer<T, N> {
 impl<T: Copy, const N: usize> Default for Buffer<T, N> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// An owning iterator over the elements of a [`Buffer`].
+///
+/// Created by the [`IntoIterator`] implementation for [`Buffer`].
+/// Since the buffer is stored on the stack, the iterator owns a copy of it
+/// and does not allocate.
+///
+/// # Examples
+/// ```
+/// # use primitive_buffer::Buffer;
+/// let mut buf: Buffer<u8, 4> = Buffer::new();
+/// buf.push(1);
+/// buf.push(2);
+/// buf.push(3);
+///
+/// let mut iter = buf.into_iter();
+///
+/// assert_eq!(iter.next(), Some(1));
+/// assert_eq!(iter.next_back(), Some(3));
+/// assert_eq!(iter.len(), 1);
+/// assert_eq!(iter.next(), Some(2));
+/// assert_eq!(iter.next(), None);
+/// ```
+#[derive(Clone)]
+pub struct IntoIter<T: Copy, const N: usize> {
+    buffer: Buffer<T, N>,
+    start: usize,
+    end: usize,
+}
+
+impl<T: Copy, const N: usize> Iterator for IntoIter<T, N> {
+    type Item = T;
+
+    #[inline(always)]
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.start < self.end {
+            let item: T = unsafe { self.buffer.buffer.get_unchecked(self.start).assume_init() };
+            self.start += 1;
+            Some(item)
+        } else {
+            None
+        }
+    }
+
+    #[inline(always)]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let remaining = self.end - self.start;
+        (remaining, Some(remaining))
+    }
+}
+
+impl<T: Copy, const N: usize> DoubleEndedIterator for IntoIter<T, N> {
+    #[inline(always)]
+    fn next_back(&mut self) -> Option<Self::Item> {
+        if self.start < self.end {
+            self.end -= 1;
+            Some(unsafe { self.buffer.buffer.get_unchecked(self.end).assume_init() })
+        } else {
+            None
+        }
+    }
+}
+
+impl<T: Copy, const N: usize> ExactSizeIterator for IntoIter<T, N> {}
+
+impl<T: Copy, const N: usize> FusedIterator for IntoIter<T, N> {}
+
+impl<T: Copy + Debug, const N: usize> Debug for IntoIter<T, N> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list()
+            .entries(&self.buffer.as_slice()[self.start..self.end])
+            .finish()
+    }
+}
+
+impl<T: Copy, const N: usize> IntoIterator for Buffer<T, N> {
+    type Item = T;
+    type IntoIter = IntoIter<T, N>;
+
+    #[inline(always)]
+    fn into_iter(self) -> Self::IntoIter {
+        let end: usize = self.len;
+
+        IntoIter {
+            buffer: self,
+            start: 0,
+            end,
+        }
+    }
+}
+
+impl<'a, T: Copy, const N: usize> IntoIterator for &'a Buffer<T, N> {
+    type Item = &'a T;
+    type IntoIter = std::slice::Iter<'a, T>;
+
+    #[inline(always)]
+    fn into_iter(self) -> Self::IntoIter {
+        self.as_slice().iter()
+    }
+}
+
+impl<'a, T: Copy, const N: usize> IntoIterator for &'a mut Buffer<T, N> {
+    type Item = &'a mut T;
+    type IntoIter = std::slice::IterMut<'a, T>;
+
+    #[inline(always)]
+    fn into_iter(self) -> Self::IntoIter {
+        self.as_mut_slice().iter_mut()
+    }
+}
+
+impl<T: Copy, const N: usize> Extend<T> for Buffer<T, N> {
+    #[inline(always)]
+    fn extend<I: IntoIterator<Item = T>>(&mut self, iter: I) {
+        for item in iter {
+            self.push(item);
+        }
+    }
+}
+
+impl<T: Copy, const N: usize> FromIterator<T> for Buffer<T, N> {
+    #[inline(always)]
+    fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
+        let mut buffer: Buffer<T, N> = Self::new();
+        buffer.extend(iter);
+        buffer
     }
 }
 
